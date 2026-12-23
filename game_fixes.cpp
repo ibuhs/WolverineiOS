@@ -14,6 +14,7 @@
 #include <string>
 #include <thread>
 
+#include <rex/kernel/object/kernel_thread.h>
 #include <rex/logging/log_category.h>
 
 namespace {
@@ -22,6 +23,15 @@ uint32_t LoadWord(const uint8_t* base, uint32_t address) {
   uint32_t value;
   std::memcpy(&value, base + address, sizeof(value));
   return __builtin_bswap32(value);
+}
+
+// Closing the game stops a thread only in the game's own code or in a runtime call. A thread that
+// waits here for a GPU which has already stopped is in neither, and the app hung on closing, so each
+// pause asks whether the thread has to end (and leaves by the runtime's own exception if so).
+void PauseBriefly() {
+  rex::kernel::KernelThread::CheckStop();
+  const timespec pause = {0, 100000};
+  nanosleep(&pause, nullptr);
 }
 
 // A pause for a loop that asks again and again until something is ready: it yields during the first
@@ -37,8 +47,7 @@ class PollPause {
     if (now - wait_started_ < std::chrono::milliseconds(1)) {
       sched_yield();
     } else {
-      const timespec pause = {0, 100000};
-      nanosleep(&pause, nullptr);
+      PauseBriefly();
     }
     last_pause_ = Clock::now();
   }
@@ -78,8 +87,7 @@ REX_HOOK_RAW(sub_82B45838) {
   if (now - wait_started < std::chrono::milliseconds(1)) {
     sched_yield();
   } else {
-    const timespec pause = {0, 100000};
-    nanosleep(&pause, nullptr);
+    PauseBriefly();
   }
 }
 
