@@ -13,6 +13,7 @@
 #include <rex/logging/log_category.h>
 #include <rex/ui/ui_system.h>
 
+#include "../cheats.h"
 #include "wolverine_init.h"
 #include "cpu_report.h"
 #include "renderer_options.h"
@@ -36,6 +37,7 @@ class WolverineApp final : public rex::app::TitleApp {
 
  protected:
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
+    wolverine::ForgetCheats();
     for (const std::string& line : g_shader_store_seeding) {
       REXLOG_INFO("Shader store: {}", line);
     }

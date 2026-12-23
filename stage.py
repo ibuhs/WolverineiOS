@@ -72,6 +72,8 @@ def main() -> int:
         write_if_changed(work_dir / "src/renderer_options.h", (PROJECT / "renderer_options.h").read_bytes())
         for overrides in sorted(PROJECT.glob("overrides*.toml")):
             write_if_changed(work_dir / overrides.name, overrides.read_bytes())
+        for name in ("cheats.cpp", "cheats.h"):
+            write_if_changed(work_dir / "src" / name, (PROJECT / name).read_bytes())
         write_if_changed(work_dir / "src/game_fixes.cpp", (PROJECT / "game_fixes.cpp").read_bytes())
     except (OSError, ValueError) as exc:
         parser.exit(1, f"FAIL X-Men Origins: Wolverine: {exc}\n")

@@ -1,5 +1,6 @@
 #import "background_shaders.h"
 #import "game_settings.h"
+#import "restart_notice.h"
 #import "shader_store_sharing.h"
 
 #include "../renderer_options.h"
@@ -127,7 +128,27 @@ UISegmentedControl* GraphicsControl(const GraphicsOption& option, std::string_vi
 }
 }  // namespace
 
+namespace {
+// The settings read only at launch, as they are saved now.
+restart_notice::Settings RestartSettings() {
+  restart_notice::Settings settings;
+  for (const GraphicsOption& option : kGraphicsOptions) {
+    const auto setting = rex::GetSettingsRegistry().Find(option.setting);
+    if (option.restart && setting) {
+      const Choice* saved = SavedChoice(option);
+      const std::string title(option.title);
+      settings.emplace_back(title.substr(0, title.find(" (Next Launch)")),
+                            saved ? saved->value : (*setting)->GetText());
+    }
+  }
+  settings.emplace_back("Background shader compilation",
+                        background_shaders::Enabled(wolverine::kBackgroundByDefault) ? "on" : "off");
+  return settings;
+}
+}  // namespace
+
 UIView* CreateGameSettingsPanel(BOOL showHUD, void (^setHUDVisible)(BOOL), void (^close)(void)) {
+  restart_notice::Opened(RestartSettings());
   UIView* backdrop = [UIView new];
   backdrop.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
   backdrop.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -146,7 +167,11 @@ UIView* CreateGameSettingsPanel(BOOL showHUD, void (^setHUDVisible)(BOOL), void 
   UIButton* done = [UIButton systemButtonWithImage:[UIImage systemImageNamed:@"xmark"]
                                   target:nil action:nullptr];
   done.accessibilityLabel = @"Close Settings";
-  [done addAction:[UIAction actionWithHandler:^(UIAction*) { close(); }]
+  [done addAction:[UIAction actionWithHandler:^(UIAction* action) {
+    UIWindow* window = ((UIView*)action.sender).window;
+    close();
+    restart_notice::Closed(window, RestartSettings());
+  }]
       forControlEvents:UIControlEventTouchUpInside];
   UIStackView* header = [[UIStackView alloc] initWithArrangedSubviews:@[title, done]];
   header.translatesAutoresizingMaskIntoConstraints = NO;
